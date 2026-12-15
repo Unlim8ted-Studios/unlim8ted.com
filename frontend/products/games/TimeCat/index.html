@@ -20,7 +20,8 @@ main{position:relative;height:calc(12 * var(--screen))}
 #stage>*,#world{position:absolute;inset:0;width:100%;height:100%}
 canvas{image-rendering:pixelated}
 #shade{pointer-events:none;background:linear-gradient(#051c1fe6,#041d1b66 36%,transparent 57%,#071b1b0d 63%,#031318d9 82%,#030d13f5),radial-gradient(ellipse,transparent 35%,#03161369)}
-#surface{text-align:center;mask-size:100% 100%;mask-repeat:no-repeat}
+#surface{text-align:center}
+@media(pointer:coarse){#stage>#surface{height:var(--screen)}}
 .title,.store,#more,.copy,section p,footer h2{position:absolute;left:50%;transform:translate(-50%,-50%);text-align:center;width:100%}
 .title{top:25%}
 h1{width:min(82vw,75vh,900px);margin:1.2vh auto 0;filter:drop-shadow(0 6px 0 #101b1199) drop-shadow(0 10px 30px #07130ea3) saturate(1.18) brightness(1.1)}
@@ -104,6 +105,9 @@ site-navbar:defined~main .copy{top:23%}
 </head>
 <body>
 <site-navbar no-spacer="true" base="https://unlim8ted.com" cart-href="https://unlim8ted.com/cart" signin-href="https://unlim8ted.com/sign-in" profile-href="https://unlim8ted.com/profile"></site-navbar>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs><clipPath id="hero-dissolve" clipPathUnits="objectBoundingBox"><path id="visible-tiles" d="M0 0H1V1H0Z"/></clipPath></defs>
+</svg>
 <main id="top">
 <div id="stage">
 <canvas id="world" aria-hidden="true"></canvas>
@@ -172,44 +176,58 @@ function ease(x){x=clamp(x);return x*x*(3-2*x)}
 const mix=(a,b,t)=>a+(b-a)*t;
 let seed=275, w,h, unit, initialWidth, lastY=0,lastTime=0,request=0,blur=0,ready=false;
 function random(){seed=seed*16807%2147483647;return seed/2147483647}
-const mask=document.createElement('canvas'),ink=mask.getContext('2d');
 const noise=Array.from({length:30000},random);
-let oldMask=-1;
+const tiles=$('#visible-tiles');
+let oldMask=-1,columns,rows;
+// Keep one live clip path. No image encoding or decoding during scroll.
 function reveal(t){
-  const step=Math.ceil(t*89)+(t===1?1:0);
+  const step=Math.round(t*96);
   if(step===oldMask)return;
   oldMask=step;
+  const progress=step/96;
   const wasHidden=surface.hidden;
-  surface.hidden=t>=1;
+  surface.hidden=step===96;
   if(wasHidden&&!surface.hidden)sizeTitle();
-  surface.style.opacity=motion.matches?1-t:1;
-  shade.style.opacity=1-t;
-  if(t===0||t===1||motion.matches){surface.style.maskImage='none';return}
-  const W=mask.width,H=mask.height;
-  ink.clearRect(0,0,W,H);
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++)
-    if(.64*noise[(x+y*W)%noise.length]+.36*y/H>t)ink.fillRect(x,y,1,1);
-  const pixels=document.createElement('canvas');
-  pixels.width=W*6;pixels.height=H*6;
-  const sharp=pixels.getContext('2d');
-  sharp.imageSmoothingEnabled=false;
-  sharp.drawImage(mask,0,0,pixels.width,pixels.height);
-  surface.style.maskImage='url('+pixels.toDataURL()+')';
+  surface.style.opacity=motion.matches?1-progress:1;
+  shade.style.opacity=1-progress;
+  if(step===0||step===96||motion.matches){
+    surface.style.clipPath='none';
+    return;
+  }
+  let path='';
+  for(let y=0;y<rows;y++){
+    let start=-1;
+    for(let x=0;x<=columns;x++){
+      const visible=x<columns && .64*noise[x+y*columns]+.36*y/rows>progress;
+      if(visible&&start<0)start=x;
+      if(!visible&&start>=0){
+        path+='M'+start+' '+y+'H'+x+'V'+(y+1)+'H'+start+'Z';
+        start=-1;
+      }
+    }
+  }
+  tiles.setAttribute('d',path||'M0 0Z');
+  surface.style.clipPath='url(#hero-dissolve)';
 }
 function resize(){
-  if(initialWidth!==innerWidth||!matchMedia('(pointer:coarse)').matches){
+  const layoutChanged=initialWidth!==innerWidth||!matchMedia('(pointer:coarse)').matches;
+  if(layoutChanged){
     unit=innerHeight;initialWidth=innerWidth;
     document.documentElement.style.setProperty('--screen',unit+'px');
+    columns=Math.min(130,Math.ceil(innerWidth/16));
+    rows=Math.min(160,Math.ceil(unit/16));
+    tiles.setAttribute('transform','scale('+(1/columns)+' '+(1/rows)+')');
+    oldMask=-1;
   }
   const ratio=world.clientWidth/world.clientHeight;
   h=Math.round(Math.min(200,Math.max(108,80/ratio)));
   w=Math.round(h*ratio);
   world.width=w*2;world.height=h*2;
   ctx.setTransform(2,0,0,2,0,0);
-  mask.width=Math.min(130,Math.ceil(innerWidth/16));
-  mask.height=Math.min(160,Math.ceil(innerHeight/16));
+
   ctx.imageSmoothingEnabled=false;
-  oldMask=-1;sizeTitle();wake();
+  if(layoutChanged)sizeTitle();
+  wake();
 }
 function rect(x,y,width,height,col){
   ctx.fillStyle=col;ctx.fillRect(Math.round(x),Math.round(y),Math.round(width),Math.round(height));
@@ -318,10 +336,12 @@ function sizeTitle(){
   const py=world.clientHeight/h*Math.round(108*scale)/108;
   const ideal=Math.round(logo.parentElement.getBoundingClientRect().width/px);
   const cols=ideal<56?Math.min(43,Math.floor(world.clientWidth/px)):ideal;
-  logo.width=cols;logo.height=Math.round(cols*288/795);
+  const redraw=logo.dataset.cols!==String(cols);
+  if(redraw){logo.width=cols;logo.height=Math.round(cols*288/795);logo.dataset.cols=cols;}
   logo.style.width=cols*px+'px';
   logo.style.height=logo.height*py+'px';
   logo.style.margin='0 auto';
+  if(!redraw)return;
   const pen=logo.getContext('2d');
   pen.imageSmoothingEnabled=false;
   pen.drawImage(img,120,140,795,288,0,0,cols,logo.height);
@@ -544,7 +564,7 @@ function draw(now){
   blur=Math.max(blur*Math.exp(-dt/60),Math.min(23,Math.abs(y-lastY)*48/Math.min(dt,32)*108/unit));
   lastY=y;lastTime=now;
   rect(0,0,w,h,'#050c0e');
-  reveal(clamp(p/.56));
+  reveal(clamp(y/(unit*.56)));
   for(const [selector,a,b] of scenes){
     const el=$(selector),value=Math.min(ease((p-a)/.32),ease((b-p)/.26));
     el.hidden=value===0;
