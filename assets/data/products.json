@@ -261,7 +261,7 @@
   },
   {
     "id": "TimeCat",
-    "image": "https://assets.unlim8ted.com/images/products/games/TimeCatCover.png",
+    "image": "https://assets.unlim8ted.com/images/products/games/TimeCat/cover.png",
     "additional_images": [],
     "video": null,
     "additional_videos": [],
@@ -269,8 +269,7 @@
     "description": "A 2d platformer game about a cat who finds itself jumping through time, solving puzzles with a rat to survive.",
     "price": 0,
     "type": "Entertainment",
-    "product-type": "video-game",
-    "android-link": "https://github.com/Unlim8ted-Studio-Productions/unlim8ted.com/releases/download/TimeCat/TimeCat_apk.zip"
+    "product-type": "video-game"
   },
   {
     "id": "Don't-Kill-Me",
