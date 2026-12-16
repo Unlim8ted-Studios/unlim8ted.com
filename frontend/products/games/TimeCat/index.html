@@ -99,6 +99,17 @@ site-navbar:defined~main .copy{top:23%}
 .rules p{font-size:clamp(12px,1.85vh,20px);line-height:1.3}
 #box .copy{top:15%}
 }
+button.watch,button.dismiss{background:var(--gold);color:#231d11;-webkit-text-fill-color:currentColor;box-shadow:inset 0 -5px #a56927,inset 0 3px #fff1b0;cursor:pointer}
+button.watch:hover,button.dismiss:hover,button:focus-visible{background:#fff0bc}
+button:focus-visible{box-shadow:inset 0 0 0 5px #28b8a7}
+.watch::before{content:"";display:inline-block;margin-right:9px;border:6px solid transparent;border-left:10px solid currentColor;border-right:0}
+body:has(#trailer[open]){overflow:hidden}
+#trailer{width:min(94vw,150vh,1280px);max-width:none;max-height:none;padding:0;background:#07100f;border:1px solid #425752;color:var(--light)}
+#trailer::backdrop{background:#010605ed}
+#trailer header{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;color:var(--gold);font:bold 14px monospace}
+#trailer .dismiss{padding:6px 14px 9px;font-size:14px}
+#trailer video{display:block;width:100%;aspect-ratio:16/9;background:black}
+@media(max-width:360px){.store{gap:8px}.watch{padding-inline:11px}.platform{font-size:11px}}
 </style>
 
 <script type="module" src="https://unlim8ted.com/components/site-navbar.js"></script>
@@ -121,7 +132,7 @@ site-navbar:defined~main .copy{top:23%}
 </filter></defs></svg>
 </div>
 <div class="store">
-<button disabled aria-label="Get game, coming soon">Get game</button>
+<button type="button" class="watch" aria-haspopup="dialog" aria-controls="trailer">Watch trailer</button>
 <span class="platform"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 4 10 2.8v8.5H1zm10.3-1.4L23 1v10.3H11.3zM1 12.6h9v8.5L1 20zm10.3 0H23V23l-11.7-1.7z"/></svg>Windows</span>
 <span class="platform"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="11"/><circle cx="16" cy="8" r="4"/><circle cx="16" cy="8" r="1.5"/><circle cx="8.4" cy="16" r="3"/><path d="M1 13l8 3M8 13l4-5m-1 9 5-5" stroke-width="2.5"/></svg>Steam</span>
 </div>
@@ -154,6 +165,10 @@ site-navbar:defined~main .copy{top:23%}
 </div>
 <div id="below"></div>
 </main>
+<dialog id="trailer" aria-labelledby="trailer-title">
+<header><span id="trailer-title">TimeCat &mdash; Official Trailer</span><form method="dialog"><button class="dismiss" autofocus>Close</button></form></header>
+<video controls playsinline preload="none" src="https://assets.unlim8ted.com/videos/products/games/TimeCat/timecat-trailer.mp4"><a href="https://assets.unlim8ted.com/videos/products/games/TimeCat/timecat-trailer.mp4">Open trailer</a></video>
+</dialog>
 <noscript>TimeCat is a time-travel puzzle platformer for PC. Enable JavaScript to explore the lab.</noscript>
 <script>'use strict';
 const $=s=>document.querySelector(s);
@@ -162,7 +177,20 @@ const motion=matchMedia('(prefers-reduced-motion: reduce)');
 const surface=$('#surface'), shade=$('#shade');
 $('#year').textContent=new Date().getFullYear();
 $('#endStore').append($('.store').cloneNode(true));
-$('#endStore').insertAdjacentHTML('beforeend','<div class="note">Game and trailer coming soon</div>');
+$('#endStore').insertAdjacentHTML('beforeend','<div class="note">Game coming soon</div>');
+const trailer=$('#trailer'), player=trailer.querySelector('video');
+for(const button of document.querySelectorAll('.watch')){
+  button.onclick=()=>{
+    trailer.showModal();
+    player.play().catch(()=>{}); // Native controls remain available if playback needs a second tap.
+  };
+}
+trailer.addEventListener('click',event=>{if(event.target===trailer)trailer.close()});
+trailer.addEventListener('close',()=>{
+  player.pause();
+  player.currentTime=0;
+  wake();
+});
 const names=['brand','shore','dock','earth','button','cat','after','both','sign-fall'];
 const images={};
 const loaded=Promise.all(names.map(async name=>{
@@ -550,7 +578,7 @@ function sign(now){
 const scenes=[['#pedestal',3.62,5.03],['#time',5.03,6.85],['#box',6.85,8.19],['#dark',8.19,9.95],['footer',9.95,13]];
 function draw(now){
   request=0;
-  if(!ready||document.hidden)return;
+  if(!ready||document.hidden||trailer.open)return;
   const y=scrollY;
   const p=11*clamp(y/Math.max(1,document.documentElement.scrollHeight-innerHeight));
   if(p<9.95||motion.matches)signStart=null;
