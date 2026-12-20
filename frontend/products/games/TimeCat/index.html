@@ -167,7 +167,7 @@ body:has(#trailer[open]){overflow:hidden}
 </main>
 <dialog id="trailer" aria-labelledby="trailer-title">
 <header><span id="trailer-title">TimeCat &mdash; Official Trailer</span><form method="dialog"><button class="dismiss" autofocus>Close</button></form></header>
-<video controls playsinline preload="none" src="https://assets.unlim8ted.com/videos/products/games/TimeCat/timecat-trailer.mp4"><a href="https://assets.unlim8ted.com/videos/products/games/TimeCat/timecat-trailer.mp4">Open trailer</a></video>
+<video controls playsinline preload="none" src="https://assets.unlim8ted.com/videos/products/games/TimeCat/timecat-trailer.mp4?v=03382eec"><a href="https://assets.unlim8ted.com/videos/products/games/TimeCat/timecat-trailer.mp4?v=03382eec">Open trailer</a></video>
 </dialog>
 <noscript>TimeCat is a time-travel puzzle platformer for PC. Enable JavaScript to explore the lab.</noscript>
 <script>'use strict';
@@ -195,7 +195,8 @@ const names=['brand','shore','dock','earth','button','cat','after','both','sign-
 const images={};
 const loaded=Promise.all(names.map(async name=>{
   const img=images[name]=new Image();
-  img.src='https://assets.unlim8ted.com/images/products/games/TimeCat/'+name+(name==='sign-fall'?'.webp':'.png');
+  const version=['dock','cat','after','both'].includes(name)?'?v=2':'';
+  img.src='https://assets.unlim8ted.com/images/products/games/TimeCat/'+name+(name==='sign-fall'?'.webp':'.png')+version;
   await img.decode();
 }));
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -402,6 +403,14 @@ lakeBuffer.width=192;
 lakeBuffer.height=108;
 const lakePen=lakeBuffer.getContext('2d',{alpha:false});
 lakePen.imageSmoothingEnabled=false;
+// The rig and dock are baked together. One cycle advances one pier section.
+const pierSpacing=46;
+function dockPose(distance){
+  const columns=images.dock.width/192;
+  const count=columns*(images.dock.height/108);
+  const index=Math.floor((distance%pierSpacing)*count/pierSpacing);
+  return {x:(index%columns)*192,y:Math.floor(index/columns)*108,offset:Math.round(index*pierSpacing/count)};
+}
 function lake(x,top,W,H,frame,storm,clock){
   ctx.save();
   ctx.translate(x,top);
@@ -420,7 +429,7 @@ function lake(x,top,W,H,frame,storm,clock){
     const u=noise[i]*193+Math.round(Math.sin(clock+i)*2);
     lakePen.fillRect(Math.round(u),107-Math.floor(noise[i+150]*31),1+Math.floor(noise[i+300]*9),1);
   }
-  lakePen.drawImage(images.dock,frame%10*192,Math.floor(frame/10)*108,192,108,0,0,192,108);
+  lakePen.drawImage(images.dock,frame.x,frame.y,192,108,0,0,192,108);
   ctx.drawImage(lakeBuffer,0,0);
   if(storm>0){
     rect(0,0,192,108,'rgba(9,21,42,'+.54*storm+')');
@@ -476,7 +485,7 @@ function drawDepth(frame,clock,lip){
   ctx.globalAlpha=1;
   // The centres coincide with the 46-pixel spacing in the dock frames.
   for(let i=-1;i<6;i++){
-    const u=39+46*i-Math.round(frame*.92);
+    const u=39+pierSpacing*i-frame.offset;
     rect(u-6,0,13,depth,'#091f29');
     rect(u-5,0,9,depth,'#162d35');
     rect(u-4,0,2,depth,'#24404a');
@@ -539,7 +548,7 @@ function descent(p,now){
   const t=clamp((p-.92)/2.88);
   const depth=t*(.34+.66*t);
   const dockBottom=Math.round((h+108*s)/2-((758+waterDepth)*s)*depth);
-  const frame=motion.matches?0:Math.floor(travel/.92)%50;
+  const frame=dockPose(motion.matches?0:travel);
   const W=Math.round(192*s),H=Math.round(108*s),soil=Math.round(650*s);
   const clock=motion.matches?0:now/1000;
   const floorY=dockBottom+Math.round(waterDepth*s);
@@ -624,11 +633,13 @@ function paint(p,now){
     glow.addColorStop(1,'#ff241100');rect(0,0,w,h,glow);
   }else if(p<6.85){
     const t=ease((p-5.68)/.46);
-    picture(images.cat,scale);
+    // Keep the tail and pedestal in frame together on portrait screens.
+    const focus=Math.min(.5,(w/(2*scale)+42)/images.cat.width);
+    picture(images.cat,scale,focus);
     if(t>0){
       ctx.save();ctx.beginPath();
       for(let j=0;j<h;j+=3)ctx.rect(0,j,Math.ceil(w*clamp(1.35*t-.35*noise[j])),3);
-      ctx.clip();picture(images.after,scale);ctx.restore();
+      ctx.clip();picture(images.after,scale,focus);ctx.restore();
     }
     $('#date').textContent=t<.5?'November 11':'November 12';
   }else if(p<8.19){
