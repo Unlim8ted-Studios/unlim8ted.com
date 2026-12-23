@@ -1457,6 +1457,11 @@ let unsubComments = null;
 
 async function renderCurrentProduct(force = false) {
   const pid = getProductIdFromUrl();
+  const routes = window.UNLIM8TED_PRODUCT_ROUTES;
+  if (pid && routes && Object.prototype.hasOwnProperty.call(routes, pid)) {
+    location.replace(routes[pid] + location.search);
+    return;
+  }
   if (!force && pid === lastRenderedPid) return;
   lastRenderedPid = pid;
 

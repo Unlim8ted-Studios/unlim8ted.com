@@ -195,7 +195,8 @@ function Render-Template($Template, $Product) {
     $Title = "Unlim8ted - Product"
     $Description = "Unlim8ted Product page. Powered by Unlim8ted Studio Productions"
     $Canonical = "$SiteOrigin/products/product/"
-    $Bootstrap = ""
+    $RouteJson = (Json-Object $Routes).Replace("<", "\u003c")
+    $Bootstrap = "<script>window.UNLIM8TED_PRODUCT_ROUTES = $RouteJson;</script>"
     $ProductName = "Product"
     $ProductDescription = ""
     $ProductPrice = "$—"
@@ -231,25 +232,30 @@ function Render-Template($Template, $Product) {
     Replace("{{BUY_HREF}}", (Html-Escape $BuyHref))
 }
 
-function Sitemap-Url([string]$Loc, [string]$LastMod) {
-  return @"
-  <url>
-    <loc>$(Html-Escape $Loc)</loc>
-    <lastmod>$(Html-Escape $LastMod)</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.80</priority>
-  </url>
-"@
-}
-
 if (!(Test-Path $FrontendPath)) { throw "FrontendDir not found: $FrontendPath" }
 if (!(Test-Path $SitemapFile)) { throw "sitemap.xml not found: $SitemapFile" }
 
-$Raw = Get-Content -Raw -Path $ProductsJson | ConvertFrom-Json
+$Raw = Get-Content -Encoding UTF8 -Raw -Path $ProductsJson | ConvertFrom-Json
 $Products = if ($Raw -is [array]) { $Raw } else { $Raw.products }
 if ($null -eq $Products) { throw "products.json must be an array or an object with a products array" }
 
 $Products = @($Products | Where-Object { $null -ne $_ -and $_.id })
+# Keep the on-disk spelling even on case-sensitive Pages runners.
+# Index before generating anything so a custom page always wins.
+$Existing = @{}
+foreach ($Category in Get-ChildItem -LiteralPath (Join-Path $FrontendPath "products") -Directory) {
+  foreach ($Folder in Get-ChildItem -LiteralPath $Category.FullName -Directory) {
+    if (!(Test-Path -LiteralPath (Join-Path $Folder.FullName "index.html") -PathType Leaf)) { continue }
+    $Key = "/products/$($Category.Name)/$($Folder.Name)/"
+    if ($Existing.ContainsKey($Key)) { throw "Duplicate product folders: $Key and $($Existing[$Key])" }
+    $Existing[$Key] = $Key
+  }
+}
+
+# The catalog ID includes a version, while the custom page is permanent.
+$Aliases = @{ "/products/software/paint-app-v5-9/" = "/products/software/paint-app/" }
+$Routes = @{}
+$Canonical = @{}
 $Seen = @{}
 foreach ($Product in $Products) {
   $Route = Product-Route $Product
@@ -260,16 +266,41 @@ foreach ($Product in $Products) {
   $Count = if ($Seen.ContainsKey($SeenKey)) { $Seen[$SeenKey] } else { 0 }
   $Seen[$SeenKey] = $Count + 1
   $Slug = if ($Count -eq 0) { $Base } else { "$Base-$(Slugify ([string]$Product.id))" }
+  $Requested = "$Route$Slug/"
+  $Path = $Requested
+  if ($Aliases.ContainsKey($Path) -and $Existing.ContainsKey($Aliases[$Path])) {
+    $Path = $Aliases[$Path]
+  }
+  if ($Existing.ContainsKey($Path)) { $Path = $Existing[$Path] }
+  if (Should-Generate-ProductPage $Product) {
+    $Canonical[$Requested] = $Path
+    $Canonical[$Path] = $Path
+    $Routes[[string]$Product.id] = $Path
+  }
+  $Slug = $Path.TrimEnd("/").Split("/")[-1]
   $Product | Add-Member -NotePropertyName "_generated_slug" -NotePropertyValue $Slug -Force
 }
 
-$Template = Get-Content -Raw -Path $TemplateFile
+$Template = Get-Content -Encoding UTF8 -Raw -Path $TemplateFile
 $FallbackDate = (Get-Item $ProductsJson).LastWriteTimeUtc.ToString("yyyy-MM-dd")
 
 New-Item -ItemType Directory -Force -Path $ProductIndexDir | Out-Null
 Set-Content -Path (Join-Path $ProductIndexDir "index.html") -Value (Render-Template $Template $null) -Encoding UTF8
 
-$SitemapParts = @()
+$Sitemap = [xml](Get-Content -Encoding UTF8 -Raw -LiteralPath $SitemapFile)
+$Listed = @{}
+foreach ($Entry in @($Sitemap.urlset.url)) {
+  $Loc = ([string]$Entry.loc).TrimEnd("/")
+  if (!$Loc.StartsWith("$SiteOrigin/products/")) { continue }
+  $Path = $Loc.Substring($SiteOrigin.Length) + "/"
+  if ($Canonical.ContainsKey($Path)) { $Path = $Canonical[$Path] }
+  if ($Listed.ContainsKey($Path)) {
+    [void]$Sitemap.urlset.RemoveChild($Entry)
+    continue
+  }
+  $Entry.loc = "$SiteOrigin$Path"
+  $Listed[$Path] = $true
+}
 $GeneratedCount = 0
 foreach ($Product in $Products) {
   if (!(Should-Generate-ProductPage $Product)) { continue }
@@ -279,9 +310,25 @@ foreach ($Product in $Products) {
   if (!(Test-Path $IndexFile)) {
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
     Set-Content -Path $IndexFile -Value (Render-Template $Template $Product) -Encoding UTF8
+    $GeneratedCount++
   }
-  $SitemapParts += Sitemap-Url "$SiteOrigin$($Product._generated_route)$($Product._generated_slug)/" (Product-Date $Product $FallbackDate)
-  $GeneratedCount++
+  $Path = $Routes[[string]$Product.id]
+  if (!$Listed.ContainsKey($Path)) {
+    $Entry = $Sitemap.CreateElement("url", $Sitemap.DocumentElement.NamespaceURI)
+    $Fields = [ordered]@{
+      loc = "$SiteOrigin$Path"
+      lastmod = Product-Date $Product $FallbackDate
+      changefreq = "weekly"
+      priority = "0.80"
+    }
+    foreach ($Field in $Fields.GetEnumerator()) {
+      $Node = $Sitemap.CreateElement($Field.Key, $Entry.NamespaceURI)
+      $Node.InnerText = $Field.Value
+      [void]$Entry.AppendChild($Node)
+    }
+    [void]$Sitemap.DocumentElement.AppendChild($Entry)
+    $Listed[$Path] = $true
+  }
 }
 
 $CopiedTemplateFile = Join-Path $FrontendPath "products/product/template.html"
@@ -289,12 +336,5 @@ if ($FrontendPath -ne [System.IO.Path]::GetFullPath((Join-Path $Root "frontend")
   Remove-Item -LiteralPath $CopiedTemplateFile -Force
 }
 
-$Sitemap = Get-Content -Raw -Path $SitemapFile
-$Append = ($SitemapParts -join "`n")
-if ($Sitemap -notmatch "</urlset>\s*$") {
-  throw "sitemap.xml does not end with </urlset>"
-}
-
-$Sitemap = $Sitemap -replace "</urlset>\s*$", "$Append`n</urlset>`n"
-Set-Content -Path $SitemapFile -Value $Sitemap -Encoding UTF8
-Write-Output "Generated $GeneratedCount product pages in $FrontendDir and appended them to sitemap.xml"
+$Sitemap.Save($SitemapFile)
+Write-Output "Generated $GeneratedCount product pages in $FrontendDir and reconciled sitemap.xml"

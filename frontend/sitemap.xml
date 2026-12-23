@@ -283,7 +283,7 @@
     <priority>0.80</priority>
   </url>
   <url>
-    <loc>https://unlim8ted.com/products/software/paint-app-v5-9/</loc>
+    <loc>https://unlim8ted.com/products/software/paint-app/</loc>
     <lastmod>2026-10-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
@@ -927,6 +927,56 @@
   <url>
     <loc>https://unlim8ted.com/products/images/cloudy-clouds/</loc>
     <lastmod>2026-10-09</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://unlim8ted.com/products/ai/music-generator/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://unlim8ted.com/products/ai/text-classifier/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://unlim8ted.com/products/ai/text-generator/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://unlim8ted.com/products/ai/text-summarizer/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://unlim8ted.com/products/ai/text2speech/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://unlim8ted.com/products/scrolly/failed-unlim8ted-advertisement/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://unlim8ted.com/products/scrolly/if-npcs-remembered-everything-you-did/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://unlim8ted.com/products/scrolly/trackmania-be-like/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://unlim8ted.com/products/software/cineme/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://unlim8ted.com/products/software/origin-to-mouse-pointer/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>

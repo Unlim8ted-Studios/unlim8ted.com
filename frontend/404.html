@@ -2,6 +2,30 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <script>
+    // Recover old catalog links without publishing duplicate product pages.
+    if (/^\/products\/[^/]+\/[^/]+(?:\/index\.html|\/)?$/i.test(location.pathname)) {
+      const path = location.pathname.replace(/(?:\/index\.html|\/)?$/i, '/');
+      const key = path.toLowerCase();
+      const redirect = target => {
+        if (target && target !== path) location.replace(target + location.search + location.hash);
+      };
+      if (key === '/products/software/paint-app-v5-9/') {
+        redirect('/products/software/paint-app/');
+      } else {
+        fetch('/sitemap.xml').then(response => response.text()).then(xml => {
+          const map = new DOMParser().parseFromString(xml, 'application/xml');
+          for (const loc of map.querySelectorAll('loc')) {
+            const target = new URL(loc.textContent).pathname;
+            if (target.toLowerCase() === key) {
+              redirect(target);
+              break;
+            }
+          }
+        }).catch(() => {}); // Leave the ordinary 404 in place.
+      }
+    }
+  </script>
   <link rel="icon" href="https://unlim8ted.com/favicon.ico" type="image/x-icon">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
