@@ -8,7 +8,7 @@
 <meta name="description" content="Shift between two timelines as a small cat in a very big lab. Explore the pixel art of Unlim8ted Studios’ puzzle platformer.">
 <link rel="canonical" href="https://unlim8ted.com/products/games/TimeCat/">
 <meta property="og:title" content="TimeCat • Unlim8ted Studios">
-<meta property="og:image" content="https://assets.unlim8ted.com/images/products/games/TimeCat/cover.png">
+<meta property="og:image" content="https://assets.unlim8ted.com/images/products/games/TimeCat/cover.png?v=09ae8f305a">
 <link rel="icon" href="https://assets.unlim8ted.com/images/products/games/TimeCat/icon.png">
 
 <style>:root{color-scheme:dark;--gold:#ffda73;--light:#fff8df;--screen:100vh}
@@ -168,7 +168,7 @@ body:has(#trailer[open]){overflow:hidden}
 </main>
 <dialog id="trailer" aria-labelledby="trailer-title">
 <header><span id="trailer-title">TimeCat &mdash; Official Trailer</span><form method="dialog"><button class="dismiss" autofocus>Close</button></form></header>
-<video controls playsinline preload="none" src="https://assets.unlim8ted.com/videos/products/games/TimeCat/timecat-trailer.mp4?v=03382eec"><a href="https://assets.unlim8ted.com/videos/products/games/TimeCat/timecat-trailer.mp4?v=03382eec">Open trailer</a></video>
+<video controls playsinline preload="none" poster="https://assets.unlim8ted.com/images/products/games/TimeCat/cover.png?v=09ae8f305a" src="https://assets.unlim8ted.com/videos/products/games/TimeCat/timecat-trailer.mp4?v=d2c2ab0797"><a href="https://assets.unlim8ted.com/videos/products/games/TimeCat/timecat-trailer.mp4?v=d2c2ab0797">Open trailer</a></video>
 </dialog>
 <noscript>TimeCat is a time-travel puzzle platformer for PC. Enable JavaScript to explore the lab.</noscript>
 <script>'use strict';
@@ -192,13 +192,18 @@ trailer.addEventListener('close',()=>{
   player.currentTime=0;
   wake();
 });
-const names=['brand','shore','dock','earth','button','cat','after','both','sign-fall'];
+const names=['brand','shore','dock','earth','button','cat','after','both','spider-reveal','sign-fall'];
 const images={};
 const loaded=Promise.all(names.map(async name=>{
   const img=images[name]=new Image();
-  const version=['dock','cat','after','both'].includes(name)?'?v=2':'';
+  const version=name==='spider-reveal'?'?v=356cb6b2bd':['dock','cat','after','both'].includes(name)?'?v=2':'';
   img.src='https://assets.unlim8ted.com/images/products/games/TimeCat/'+name+(name==='sign-fall'?'.webp':'.png')+version;
-  await img.decode();
+  try{await img.decode()}
+  catch(error){
+    if(name!=='spider-reveal')throw error;
+    // A stale asset mirror should only interrupt the security feed.
+    images[name]=null;
+  }
 }));
 const clamp=x=>Math.max(0,Math.min(1,x));
 function ease(x){x=clamp(x);return x*x*(3-2*x)}
@@ -322,11 +327,21 @@ function room(now,p){
       rect(X+4+Math.floor(a*24),Y+3+j%16,3,1,j%2?'#337067':'#255751');
     }
     rect(X+4,Y+3+Math.floor(t*6)%15,27,1,'#8bdabe80');
-    if(i===0){rect(X+6,Y+9,23,5,'#102526');rect(X+8,Y+11,13,1,'#83cbbb');rect(X+23,Y+11,4,1,'#83cbbb')}
+    if(i===0&&images['spider-reveal'])ctx.drawImage(images['spider-reveal'],0,0,192,108,X+4,Y+3,27,16);
   }
   web(-Math.min(x,79),-42,43,1);web(Math.min(x,77),-34,53,-1);
   web(18,-12,27,-1);
   ctx.restore();
+  // Push through the center monitor as the user scrolls down the shaft.
+  const push=motion.matches?1:ease((p-8.47)/.74);
+  if(push>0&&images['spider-reveal']){
+    const frame=motion.matches?35:Math.round(35*clamp((p-8.52)/1.12));
+    const width=Math.round(mix(27,Math.min(w,1.46*h),push));
+    const height=Math.round(width*9/16);
+    const left=x-Math.floor(width/2),top=y-Math.floor(height/2);
+    rect(left-2,top-2,width+4,height+4,'#243437');
+    ctx.drawImage(images['spider-reveal'],frame%6*192,Math.floor(frame/6)*108,192,108,left,top,width,height);
+  }
   const halo=ctx.createRadialGradient(x,y,8,x,y,Math.max(52,w*.55));
   halo.addColorStop(0,'#02060900');halo.addColorStop(1,'#020508ed');
   rect(0,0,w,h,halo);
